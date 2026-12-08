@@ -48,8 +48,21 @@ def normalize_prompt(prompt: str) -> str:
     return " . ".join(parts) + " ."
 
 
+class _Parser(argparse.ArgumentParser):
+    """Exit 3 on bad arguments, so callers can tell them apart from 'nothing matched' (2)."""
+
+    def error(self, message):
+        self.print_usage(sys.stderr)
+        self.exit(3, f"{self.prog}: error: {message}\n")
+
+
+def _write(path, img) -> None:
+    if not cv2.imwrite(str(path), img):
+        raise OSError(f"Could not write mask to {path}")
+
+
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = _Parser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--image", required=True)
     ap.add_argument("--prompt", required=True, help='e.g. "lawn" or "trash can. hose."')
     ap.add_argument("--output", required=True, help="mask PNG path (white = matched)")
@@ -109,12 +122,12 @@ def main(argv=None) -> int:
             if args.per_instance_dir:
                 Path(args.per_instance_dir).mkdir(parents=True, exist_ok=True)
                 p = Path(args.per_instance_dir) / f"{Path(args.output).stem}_{i:02d}.png"
-                cv2.imwrite(str(p), mb)
+                _write(p, mb)
                 det["mask"] = str(p)
             detections.append(det)
 
     Path(args.output).parent.mkdir(parents=True, exist_ok=True)
-    cv2.imwrite(args.output, union)
+    _write(args.output, union)
     summary = {
         "mask": args.output, "prompt": args.prompt, "device": device, "gdino_device": gdino_device,
         "detections": len(detections), "coverage": round(float((union > 0).mean()), 4),

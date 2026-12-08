@@ -8,9 +8,11 @@ python3.12 -m venv .venv && source .venv/bin/activate
 pip install torch torchvision                 # MPS build is the default on macOS
 SAM2_BUILD_CUDA=0 pip install -e .            # skip the CUDA extension on a Mac
 pip install --no-build-isolation -e grounding_dino
-pip install opencv-python supervision pycocotools
-cd checkpoints && ./download_ckpts.sh && cd ..
-cd gdino_checkpoints && ./download_ckpts.sh && cd ..
+pip install -r grounding_dino/requirements.txt   # its setup.py installs no dependencies
+cd checkpoints && bash download_ckpts.sh && cd ..
+# The Grounding DINO script needs wget (brew install wget), or download just the
+# SwinT checkpoint the CLI uses with curl:
+cd gdino_checkpoints && curl -L -O https://github.com/IDEA-Research/GroundingDINO/releases/download/v0.1.0-alpha/groundingdino_swint_ogc.pth && cd ..
 
 python grounded_sam2_mask_cli.py --image house.jpg --prompt "lawn" --output lawn.png --json
 ```
@@ -22,5 +24,6 @@ Notes:
   is set for you.
 - The original Grounding DINO SwinT checkpoint is used, so everything stays local. The
   Grounding DINO 1.5/1.6 and DINO-X demos in this repo need a paid cloud API token.
-- Exit code is 2 when nothing matched, so scripts can tell "no mask" from an error.
+- Exit codes: 0 found something, 2 nothing matched, 3 bad arguments, 1 any other error
+  (including a mask file that could not be written).
 - `--min-score` drops weak detections; `--per-instance-dir` writes one mask per object.
